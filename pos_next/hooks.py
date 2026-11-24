@@ -103,6 +103,8 @@ fixtures = [
 
 # before_install = "pos_next.install.before_install"
 after_install = "pos_next.install.after_install"
+# Runs after install-app syncs fixtures (after_install runs before that)
+after_sync = "pos_next.install.after_sync"
 after_migrate = "pos_next.install.after_migrate"
 
 # Uninstallation

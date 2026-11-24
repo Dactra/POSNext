@@ -39,6 +39,12 @@ def after_install():
 		raise
 
 
+def after_sync():
+	"""Hook that runs after install-app has synced our fixtures"""
+	restore_standard_perms()
+	frappe.db.commit()
+
+
 def after_migrate():
 	"""Hook that runs after bench migrate"""
 	try:
@@ -47,6 +53,9 @@ def after_migrate():
 		# doctype sync runs after pos_next's and would overwrite anything we did
 		# during pre/post-model-sync.
 		reclaim_pos_settings_doctype(quiet=True)
+
+		# Keep standard permissions on doctypes our Custom DocPerm fixture touches
+		restore_standard_perms(quiet=True)
 
 		# Setup default print format
 		setup_default_print_format(quiet=True)
@@ -61,6 +70,32 @@ def after_migrate():
 		frappe.log_error(title="POS Next Migration Error", message=frappe.get_traceback())
 		log_message(f"POS Next: Migration error - {str(e)}", level="error")
 		raise
+
+
+POS_ROLES = {"POSNext Cashier", "Nexus POS Manager"}
+
+
+def restore_standard_perms(quiet=False):
+	"""
+	Copy a doctype's standard DocPerms into Custom DocPerm when our fixture rows are its only custom ones.
+
+	Once a doctype has any Custom DocPerm, Frappe ignores its standard DocPerms. Our fixture adds
+	cashier rows to Account, Item, Sales Invoice, Warehouse, etc., which would otherwise leave every
+	other role (Accounts User, Stock User, System Manager...) without access to them.
+	"""
+	from frappe.permissions import copy_perms
+
+	fixed = []
+	for doctype in frappe.get_all("Custom DocPerm", pluck="parent", distinct=True):
+		roles = set(frappe.get_all("Custom DocPerm", filters={"parent": doctype}, pluck="role"))
+		if roles and roles <= POS_ROLES:
+			copy_perms(doctype)
+			frappe.clear_cache(doctype=doctype)
+			fixed.append(doctype)
+
+	if fixed and not quiet:
+		log_message(f"POS Next: Restored standard permissions on {', '.join(fixed)}", level="info")
+	return fixed
 
 
 def setup_default_print_format(quiet=False):
