@@ -73,7 +73,7 @@
    "reqd": 1
   },
   {
-   "default": "BrainWise",
+   "default": "Zon",
    "fieldname": "brand_name",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -82,7 +82,7 @@
    "reqd": 1
   },
   {
-   "default": "https://nexus.brainwise.me",
+   "default": "https://zon.eg",
    "fieldname": "brand_url",
    "fieldtype": "Data",
    "label": "Brand URL",
