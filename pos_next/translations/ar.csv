@@ -2069,3 +2069,5 @@ Points applied: {0}. Please pay remaining {1} with {2},تم خصم النقاط:
 "A customer with this email already exists.","يوجد عميل بهذا البريد الإلكتروني بالفعل.",""
 "Select this customer","اختيار هذا العميل",""
 "F&F {0}%","الأصدقاء والعائلة {0}%",""
+"Show In-Stock Items Only","إظهار المنتجات المتوفرة فقط",""
+"Hide items with no stock in the POS warehouse. Service items and items with variants stay visible.","إخفاء المنتجات التي ليس لها رصيد في مخزن نقطة البيع. تظل الخدمات والمنتجات ذات الاختيارات ظاهرة.",""

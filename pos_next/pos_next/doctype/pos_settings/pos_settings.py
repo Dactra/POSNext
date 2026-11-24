@@ -121,6 +121,9 @@ def get_pos_settings(pos_profile):
 		frappe.db.get_single_value("Stock Settings", "allow_negative_stock") or 0
 	)
 
+	# Lives on the POS Profile (ERPNext field); returned here so the POS can toggle it.
+	settings["hide_unavailable_items"] = _get_hide_unavailable_items(pos_profile)
+
 	from pos_next.integrations.registry import extend_bootstrap_settings
 
 	extend_bootstrap_settings(settings, pos_profile)
@@ -154,6 +157,10 @@ def update_pos_settings(pos_profile, settings):
 	if not has_access and not frappe.has_permission("POS Settings", "write"):
 		frappe.throw(_("You don't have permission to update this POS Profile"))
 
+	hide_unavailable = settings.pop("hide_unavailable_items", None)
+	if hide_unavailable is not None:
+		_set_hide_unavailable_items(pos_profile, cint(hide_unavailable))
+
 	# Check if settings exist
 	existing = frappe.db.exists("POS Settings", {"pos_profile": pos_profile})
 
@@ -167,4 +174,18 @@ def update_pos_settings(pos_profile, settings):
 		doc.update(settings)
 		doc.insert()
 
-	return doc.as_dict()
+	result = doc.as_dict()
+	result["hide_unavailable_items"] = _get_hide_unavailable_items(pos_profile)
+	return result
+
+
+def _get_hide_unavailable_items(pos_profile):
+	return cint(frappe.db.get_value("POS Profile", pos_profile, "hide_unavailable_items") or 0)
+
+
+def _set_hide_unavailable_items(pos_profile, value):
+	"""Save POS Profile.hide_unavailable_items; the item APIs read it to leave out items with no stock."""
+	if _get_hide_unavailable_items(pos_profile) == value:
+		return
+	frappe.db.set_value("POS Profile", pos_profile, "hide_unavailable_items", value)
+	frappe.clear_document_cache("POS Profile", pos_profile)

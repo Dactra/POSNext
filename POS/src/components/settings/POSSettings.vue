@@ -314,6 +314,15 @@
 													)
 												"
 											/>
+											<CheckboxField
+												v-model="settings.hide_unavailable_items"
+												:label="__('Show In-Stock Items Only')"
+												:description="
+													__(
+														'Hide items with no stock in the POS warehouse. Service items and items with variants stay visible.'
+													)
+												"
+											/>
 											<div class="mt-3 p-3 bg-blue-100 rounded-md">
 												<div class="flex items-start gap-2">
 													<svg
@@ -1208,6 +1217,7 @@ const settings = ref({
 	silent_print: 0,
 	print_multiple_sales_persons: 0,
 	allow_negative_stock: 0,
+	hide_unavailable_items: 0,
 	tax_inclusive: 0,
 	cart_lifo: 0,
 });
@@ -1279,6 +1289,8 @@ const warehousesResource = createResource({
 
 // Track original allow_negative_stock value for detecting changes
 const originalAllowNegativeStock = ref(null);
+// Track original hide_unavailable_items value: changing it means re-downloading the item list
+const originalHideUnavailable = ref(null);
 
 const settingsResource = createResource({
 	url: "pos_next.pos_next.doctype.pos_settings.pos_settings.get_pos_settings",
@@ -1293,6 +1305,7 @@ const settingsResource = createResource({
 			settings.value.pos_profile = props.posProfile;
 			// Store original value
 			originalAllowNegativeStock.value = data.allow_negative_stock;
+			originalHideUnavailable.value = data.hide_unavailable_items;
 			// Update event system snapshot
 			updateSettingsSnapshot(settings.value);
 		}
@@ -1391,6 +1404,8 @@ async function saveSettings() {
 	const warehouseChanged = selectedWarehouse.value !== oldWarehouse;
 	const negativeStockChanged =
 		originalAllowNegativeStock.value !== settings.value.allow_negative_stock;
+	const hideUnavailableChanged =
+		Boolean(originalHideUnavailable.value) !== Boolean(settings.value.hide_unavailable_items);
 	const taxInclusiveChanged =
 		originalTaxInclusive.value !== null &&
 		originalTaxInclusive.value !== settings.value.tax_inclusive;
@@ -1416,6 +1431,7 @@ async function saveSettings() {
 			settings.value.pos_profile = props.posProfile;
 			// Update original values after successful save
 			originalAllowNegativeStock.value = result.allow_negative_stock;
+			originalHideUnavailable.value = result.hide_unavailable_items;
 			originalTaxInclusive.value = result.tax_inclusive;
 		}
 
@@ -1446,6 +1462,24 @@ async function saveSettings() {
 		// A page reload ensures all components get the fresh setting and
 		// prevents inconsistent state. Event listeners are still notified
 		// before reload for any cleanup needed.
+		// The item list cached on this device was built with the old filter: drop it
+		// (invoices, drafts and settings are kept) so the reload fetches the right items.
+		if (hideUnavailableChanged) {
+			log.info("In-stock-only filter changed, clearing cached items and reloading...");
+			try {
+				const { clearCachedData } = await import("@/utils/offline/db.js");
+				await clearCachedData({
+					preserveInvoices: true,
+					preserveDrafts: true,
+					preserveSettings: true,
+				});
+			} catch (error) {
+				log.error("Failed to clear cached items:", error);
+			}
+			window.location.reload();
+			return;
+		}
+
 		if (negativeStockChanged) {
 			log.info("Stock policy changed, reloading page for consistency...");
 			window.location.reload();
