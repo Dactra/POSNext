@@ -2013,6 +2013,12 @@ async function handleShiftClosed() {
 }
 
 function handleItemSelected(item, autoAdd = false) {
+	// A scanned serial number: add its item with that serial, no picker
+	if (item.scanned_serial_no) {
+		addScannedSerial(item);
+		return;
+	}
+
 	// Auto-add mode
 	if (autoAdd) {
 		try {
@@ -2756,6 +2762,30 @@ async function handleApplyOffer(offer) {
 	);
 	if (success) {
 		uiStore.showOffersDialog = false;
+	}
+}
+
+function addScannedSerial(item) {
+	const { scanned_serial_no: serial, scanned_batch_no: batch, scanned_serial_error, ...rest } = item;
+	if (scanned_serial_error) {
+		showError(scanned_serial_error);
+		return;
+	}
+	const inCart = cartStore.invoiceItems.some(
+		(i) => i.item_code === item.item_code && (i.serial_no || "").split("\n").includes(serial)
+	);
+	if (inCart) {
+		showWarning(__("Serial No {0} is already in the cart", [serial]));
+		return;
+	}
+	const itemToAdd = { ...rest, serial_no: serial, quantity: 1 };
+	if (batch) itemToAdd.batch_no = batch;
+	try {
+		cartStore.addItem(itemToAdd, 1, false, shiftStore.currentProfile);
+		useSerialNumberStore().consumeSerials(item.item_code, [serial]);
+		showSuccess(__("{0} added with Serial No {1}", [item.item_name || item.item_code, serial]));
+	} catch (error) {
+		showError(error.message);
 	}
 }
 

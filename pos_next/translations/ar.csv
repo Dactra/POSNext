@@ -2071,3 +2071,7 @@ Points applied: {0}. Please pay remaining {1} with {2},تم خصم النقاط:
 "F&F {0}%","الأصدقاء والعائلة {0}%",""
 "Show In-Stock Items Only","إظهار المنتجات المتوفرة فقط",""
 "Hide items with no stock in the POS warehouse. Service items and items with variants stay visible.","إخفاء المنتجات التي ليس لها رصيد في مخزن نقطة البيع. تظل الخدمات والمنتجات ذات الاختيارات ظاهرة.",""
+"Serial No {0} is not available (status: {1})","السيريال {0} غير متاح (الحالة: {1})",""
+"Serial No {0} is in warehouse {1}, not {2}","السيريال {0} موجود في مخزن {1} وليس {2}",""
+"Serial No {0} is already in the cart","السيريال {0} موجود بالفعل في السلة",""
+"{0} added with Serial No {1}","تمت إضافة {0} بالسيريال {1}",""

@@ -399,6 +399,7 @@ def search_by_barcode(barcode, pos_profile):
 			"Item Barcode", {"barcode": effective_barcode}, ["parent", "uom"], as_dict=True
 		)
 
+		scanned_serial = None
 		if barcode_data:
 			item_code = barcode_data.parent
 			barcode_uom = barcode_data.uom
@@ -406,6 +407,17 @@ def search_by_barcode(barcode, pos_profile):
 			# Try searching in item code field directly
 			item_code = frappe.db.get_value("Item", {"name": effective_barcode})
 			barcode_uom = None
+
+		if not item_code:
+			# A scanned serial number adds its item with that serial already picked
+			scanned_serial = frappe.db.get_value(
+				"Serial No",
+				barcode,
+				["name", "item_code", "status", "warehouse", "batch_no"],
+				as_dict=True,
+			)
+			if scanned_serial:
+				item_code = scanned_serial.item_code
 
 		if not item_code:
 			frappe.throw(_("Item with barcode {0} not found").format(barcode))
@@ -470,6 +482,18 @@ def search_by_barcode(barcode, pos_profile):
 			)
 			if resolved_item_data:
 				item_details.update(resolved_item_data)
+
+		if scanned_serial:
+			item_details["scanned_serial_no"] = scanned_serial.name
+			item_details["scanned_batch_no"] = scanned_serial.batch_no
+			if scanned_serial.status != "Active":
+				item_details["scanned_serial_error"] = _("Serial No {0} is not available (status: {1})").format(
+					scanned_serial.name, _(scanned_serial.status or "Inactive")
+				)
+			elif scanned_serial.warehouse != pos_profile_doc.warehouse:
+				item_details["scanned_serial_error"] = _("Serial No {0} is in warehouse {1}, not {2}").format(
+					scanned_serial.name, scanned_serial.warehouse or "-", pos_profile_doc.warehouse
+				)
 
 		return item_details
 	except Exception as e:
