@@ -1,10 +1,10 @@
 <template>
 	<Teleport to="body">
-		<!-- Bottom-start corner, away from the header icons; slides in from the start side -->
+		<!-- Top of the screen (on phones the bottom is hidden behind the browser bar); slides in from the start side -->
 		<Transition :name="isRTL ? 'toast-slide-ltr' : 'toast-slide-rtl'">
 			<div
 				v-if="showToast && toastNotification"
-				class="fixed bottom-4 start-4 z-[9999] max-w-md"
+				class="fixed top-3 inset-x-3 sm:inset-x-auto sm:top-20 sm:start-4 z-[9999] sm:max-w-md"
 				role="status"
 				aria-live="polite"
 			>
