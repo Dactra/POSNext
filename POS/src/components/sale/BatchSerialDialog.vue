@@ -150,8 +150,25 @@
 							autocomplete="off"
 							@keydown.enter.prevent="handleSerialEnter"
 							:placeholder="__('Search serial numbers...')"
-							class="w-full px-3 py-2 ps-9 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+							:class="[
+								'w-full px-3 py-2 ps-9 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500',
+								cameraScanAvailable ? 'pe-11' : '',
+							]"
 						/>
+						<button
+							v-if="cameraScanAvailable"
+							type="button"
+							class="absolute end-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-9 h-9 rounded-md"
+							:class="cameraOpen ? 'bg-green-100 text-green-700' : 'text-gray-600 hover:bg-gray-100'"
+							:title="__('Scan with camera')"
+							:aria-label="__('Scan with camera')"
+							@click="cameraOpen = !cameraOpen"
+						>
+							<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+							</svg>
+						</button>
 						<svg
 							class="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
 							fill="none"
@@ -166,6 +183,15 @@
 							/>
 						</svg>
 					</div>
+					<CameraScanner
+						v-if="cameraScanAvailable"
+						v-model:open="cameraOpen"
+						continuous
+						compact
+						class="mb-3"
+						@scanned="handleCameraSerial"
+					/>
+					<p v-if="cameraNote" class="mb-3 text-xs text-amber-700">{{ cameraNote }}</p>
 
 					<!-- Loading State -->
 					<div v-if="isLoadingSerials" class="flex items-center justify-center py-8">
@@ -314,6 +340,8 @@ import {
 	persistItemBatchSerialData,
 } from "@/utils/offline/items";
 import { isOffline } from "@/utils/offline";
+import { canScanWithCamera } from "@/utils/cameraScan";
+import CameraScanner from "@/components/common/CameraScanner.vue";
 
 const props = defineProps({
 	modelValue: Boolean,
@@ -565,6 +593,36 @@ function selectAllSerials() {
 function clearAllSerials() {
 	selectedSerials.value = [];
 }
+
+// Camera scanning (phones/tablets): each read selects that serial
+const cameraScanAvailable = canScanWithCamera();
+const cameraOpen = ref(false);
+const cameraNote = ref("");
+
+function handleCameraSerial(code) {
+	const match = availableSerials.value.find((s) => s.serial_no.toLowerCase() === code.toLowerCase());
+	if (!match) {
+		cameraNote.value = __("Serial No {0} is not available for this item", [code]);
+		return;
+	}
+	if (isSerialSelected(match.serial_no)) {
+		cameraNote.value = __("Serial No {0} is already selected", [match.serial_no]);
+		return;
+	}
+	cameraNote.value = "";
+	toggleSerial(match);
+	if (totalSelectedSerials.value === props.quantity) {
+		cameraOpen.value = false;
+		handleConfirm();
+	}
+}
+
+watch(show, (val) => {
+	if (!val) {
+		cameraOpen.value = false;
+		cameraNote.value = "";
+	}
+});
 
 /** Enter in the serial search: toggle an exact match, confirm once the quantity is met */
 function handleSerialEnter() {

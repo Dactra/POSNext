@@ -2019,8 +2019,8 @@ function handleItemSelected(item, autoAdd = false) {
 		return;
 	}
 
-	// Auto-add mode
-	if (autoAdd) {
+	// Auto-add mode (serial/batch items still need the picker below)
+	if (autoAdd && !item.has_serial_no && !item.has_batch_no) {
 		try {
 			// Check if item has resolved barcode data (weighted/priced)
 			if (item.resolved_qty && item.resolved_barcode_type) {

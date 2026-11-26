@@ -277,6 +277,8 @@ export function useSearchInput({ itemStore, onItemFound, showWarning, isAnyDialo
 		toggleBarcodeScanner,
 		toggleAutoAdd,
 
+		processBarcodeScan,
+
 		// Utilities
 		focusSearchInput,
 		clearSearchAndResetInput,

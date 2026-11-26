@@ -377,6 +377,48 @@
 														</button>
 													</div>
 												</div>
+												<!-- Add a serial: type it, or scan it with the camera on phones/tablets -->
+												<div class="mt-2 flex items-center gap-2">
+													<input
+														v-model="newSerialInput"
+														type="text"
+														spellcheck="false"
+														autocomplete="off"
+														:placeholder="__('Add serial number')"
+														class="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+														@keydown.enter.prevent="addSerial(newSerialInput)"
+													/>
+													<button
+														v-if="cameraScanAvailable"
+														type="button"
+														class="flex items-center justify-center w-10 h-10 rounded-lg border"
+														:class="cameraOpen ? 'bg-green-100 border-green-300 text-green-700' : 'border-gray-300 text-gray-600 hover:bg-gray-50'"
+														:title="__('Scan with camera')"
+														:aria-label="__('Scan with camera')"
+														@click="cameraOpen = !cameraOpen"
+													>
+														<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+															<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+															<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+														</svg>
+													</button>
+													<button
+														type="button"
+														class="px-3 h-10 rounded-lg bg-blue-600 text-white text-sm font-medium disabled:opacity-50"
+														:disabled="!newSerialInput.trim() || addingSerial"
+														@click="addSerial(newSerialInput)"
+													>
+														{{ __("Add") }}
+													</button>
+												</div>
+												<CameraScanner
+													v-if="cameraScanAvailable"
+													v-model:open="cameraOpen"
+													continuous
+													compact
+													class="mt-2"
+													@scanned="addSerial"
+												/>
 											</div>
 
 											<!-- PN-130: Friends & Family line — read-only breakdown -->
@@ -622,6 +664,8 @@ import {
 import { Button, FeatherIcon, createResource } from "frappe-ui";
 import { computed, ref, watch } from "vue";
 import SelectInput from "@/components/common/SelectInput.vue";
+import CameraScanner from "@/components/common/CameraScanner.vue";
+import { canScanWithCamera } from "@/utils/cameraScan";
 
 const { showSuccess, showError, showWarning } = useToast();
 const settingsStore = usePOSSettingsStore();
@@ -703,6 +747,11 @@ const isInitializingItem = ref(false);
 const uomRateRequestId = ref(0);
 const localSerials = ref([]); // List of serial numbers for this item
 const removedSerials = ref([]); // Track serials removed during this edit session
+const addedSerials = ref([]); // Added during this edit; consumed from the serial cache only on confirm
+const newSerialInput = ref("");
+const addingSerial = ref(false);
+const cameraScanAvailable = canScanWithCamera();
+const cameraOpen = ref(false);
 const salesPersons = ref([]); // Cached sales persons for item-level picker
 const originalSerials = ref([]); // Original serials when dialog opened
 const originalPriceListRate = ref(0); // Original price_list_rate when dialog opened (for rate edit validation)
@@ -879,6 +928,9 @@ watch(
 			localSalesPerson.value = newItem.sales_person || "";
 
 			// Initialize serial numbers
+			addedSerials.value = [];
+			newSerialInput.value = "";
+			cameraOpen.value = false;
 			if (newItem.has_serial_no && newItem.serial_no) {
 				const serials = newItem.serial_no.split("\n").filter((s) => s.trim());
 				localSerials.value = [...serials];
@@ -1195,13 +1247,63 @@ function calculateTotals() {
 	calculateDiscount();
 }
 
+// Never leave the camera running behind a closed dialog
+watch(show, (isOpen) => {
+	if (!isOpen) cameraOpen.value = false;
+});
+
+// Add serials while editing (typed, or camera-scanned on phones/tablets)
+async function addSerial(code) {
+	const serial = (code || "").trim();
+	if (!serial || !localItem.value?.has_serial_no || addingSerial.value) return;
+	if (localSerials.value.some((s) => s.toLowerCase() === serial.toLowerCase())) {
+		showWarning(__("Serial No {0} is already in this item", [serial]));
+		newSerialInput.value = "";
+		return;
+	}
+	addingSerial.value = true;
+	try {
+		const itemCode = localItem.value.item_code;
+		const available = await serialStore.fetchSerials(itemCode);
+		let match = available.find((s) => s.serial_no.toLowerCase() === serial.toLowerCase());
+		// A serial removed in this edit is back in our hands even if the cache dropped it
+		if (!match) {
+			const removed = removedSerials.value.find((s) => s.toLowerCase() === serial.toLowerCase());
+			if (removed) match = { serial_no: removed };
+		}
+		if (!match) {
+			showError(__("Serial No {0} is not available for this item", [serial]));
+			return;
+		}
+		localSerials.value.push(match.serial_no);
+		const removedIndex = removedSerials.value.indexOf(match.serial_no);
+		if (removedIndex > -1) {
+			removedSerials.value.splice(removedIndex, 1);
+		} else {
+			addedSerials.value.push(match.serial_no);
+		}
+		localQuantity.value = localSerials.value.length;
+		calculateTotals();
+		newSerialInput.value = "";
+		showSuccess(__("Serial No {0} added", [match.serial_no]));
+	} finally {
+		addingSerial.value = false;
+	}
+}
+
 function removeSerial(serialNo) {
 	// Remove from local list
 	const index = localSerials.value.indexOf(serialNo);
 	if (index > -1) {
 		localSerials.value.splice(index, 1);
-		// Track removed serial (will be returned to cache on confirm)
-		removedSerials.value.push(serialNo);
+		const addedIndex = addedSerials.value.indexOf(serialNo);
+		if (addedIndex > -1) {
+			// Added in this edit and never consumed: just forget it
+			addedSerials.value.splice(addedIndex, 1);
+		} else {
+			// Track removed serial (will be returned to cache on confirm)
+			removedSerials.value.push(serialNo);
+		}
 		// Update quantity to match serial count
 		localQuantity.value = localSerials.value.length;
 		calculateTotals();
@@ -1328,6 +1430,9 @@ function updateItem() {
 		// Return removed serials to cache now that update is confirmed
 		if (removedSerials.value.length > 0) {
 			serialStore.returnSerials(localItem.value.item_code, removedSerials.value);
+		}
+		if (addedSerials.value.length > 0) {
+			serialStore.consumeSerials(localItem.value.item_code, addedSerials.value);
 		}
 	}
 
