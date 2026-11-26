@@ -438,11 +438,15 @@
 					</div>
 				</div>
 			</div>
-			<!-- Phone/tablet camera scanner: a read goes through the same lookup as a scanner -->
+			<!-- Phone/tablet camera scanner: stays on between reads (paused while a dialog is open);
+			     each read goes through the same lookup as a hardware scanner -->
 			<CameraScanner
 				v-if="cameraScanAvailable"
-				v-model:open="cameraOpen"
+				:open="cameraOpen && !isAnyDialogOpen"
+				continuous
+				compact
 				class="mt-1.5"
+				@update:open="cameraOpen = $event"
 				@scanned="handleCameraScan"
 			/>
 		</div>

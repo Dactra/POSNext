@@ -60,6 +60,8 @@ function beep() {
 }
 
 async function start() {
+	// Coming back from a pause: the last code may still be in view, don't re-read it
+	lastAt = Date.now();
 	message.value = __("Starting camera...");
 	await nextTick();
 	if (!videoRef.value) return;
@@ -81,8 +83,12 @@ async function start() {
 				if (!result) return;
 				const code = result.getText().trim();
 				const now = Date.now();
-				// The same code stays in view for a while: read it once
-				if (!code || (code === lastCode && now - lastAt < 2500)) return;
+				// A code held in view is read once; take it away for a second to read it again
+				if (!code) return;
+				if (code === lastCode && now - lastAt < 1000) {
+					lastAt = now;
+					return;
+				}
 				lastCode = code;
 				lastAt = now;
 				beep();
@@ -115,11 +121,11 @@ function stop() {
 		// Already stopped
 	}
 	controls = null;
-	lastCode = "";
 }
 
 function close() {
 	stop();
+	lastCode = "";
 	emit("update:open", false);
 }
 
