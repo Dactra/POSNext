@@ -56,6 +56,7 @@ export const usePOSSettingsStore = defineStore("posSettings", () => {
 		allow_print_last_invoice: 0,
 		silent_print: 0,
 		print_multiple_sales_persons: 0,
+		whatsapp_auto_send_invoice: 0,
 		// Delivery
 		use_delivery_charges: 0,
 		auto_set_delivery_charges: 0,
@@ -156,6 +157,7 @@ export const usePOSSettingsStore = defineStore("posSettings", () => {
 	// Computed - Printing
 	const allowPrintLastInvoice = computed(() => Boolean(settings.value.allow_print_last_invoice));
 	const silentPrint = computed(() => Boolean(settings.value.silent_print));
+	const whatsappAutoSend = computed(() => Boolean(settings.value.whatsapp_auto_send_invoice));
 
 	// Computed - Delivery
 	const useDeliveryCharges = computed(() => Boolean(settings.value.use_delivery_charges));
@@ -288,6 +290,7 @@ export const usePOSSettingsStore = defineStore("posSettings", () => {
 			allow_print_last_invoice: 0,
 			silent_print: 0,
 			print_multiple_sales_persons: 0,
+			whatsapp_auto_send_invoice: 0,
 			use_delivery_charges: 0,
 			auto_set_delivery_charges: 0,
 			use_limit_search: 0,
@@ -415,6 +418,7 @@ export const usePOSSettingsStore = defineStore("posSettings", () => {
 		// Computed - Printing
 		allowPrintLastInvoice,
 		silentPrint,
+		whatsappAutoSend,
 
 		// Computed - Delivery
 		useDeliveryCharges,

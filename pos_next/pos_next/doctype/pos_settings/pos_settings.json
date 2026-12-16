@@ -60,6 +60,7 @@
   "allow_print_last_invoice",
   "silent_print",
   "print_multiple_sales_persons",
+  "whatsapp_auto_send_invoice",
   "section_break_delivery",
   "use_delivery_charges",
   "auto_set_delivery_charges",
@@ -449,6 +450,13 @@
    "label": "Print Multiple Sales Persons"
   },
   {
+   "default": "0",
+   "description": "After each sale, send the customer the invoice PDF on WhatsApp (needs the prime_store app and a customer with a mobile number).",
+   "fieldname": "whatsapp_auto_send_invoice",
+   "fieldtype": "Check",
+   "label": "Send Invoice on WhatsApp Automatically"
+  },
+  {
    "collapsible": 1,
    "fieldname": "section_break_delivery",
    "fieldtype": "Section Break",
@@ -580,7 +588,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-06-03 15:54:09.903964",
+ "modified": "2026-12-16 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "POS Next",
  "name": "POS Settings",

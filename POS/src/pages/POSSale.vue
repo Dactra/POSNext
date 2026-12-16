@@ -1138,7 +1138,7 @@ import ReturnInvoiceDialog from "@/components/sale/ReturnInvoiceDialog.vue";
 import ExpenseDialog from "@/components/sale/ExpenseDialog.vue";
 import WarehouseAvailabilityDialog from "@/components/sale/WarehouseAvailabilityDialog.vue";
 import WhatsAppDialog from "@/components/sale/WhatsAppDialog.vue";
-import { useWhatsApp } from "@/composables/useWhatsApp";
+import { errorText, useWhatsApp } from "@/composables/useWhatsApp";
 import POSSettings from "@/components/settings/POSSettings.vue";
 import InvoiceManagement from "@/components/invoices/InvoiceManagement.vue";
 import InvoiceDetailDialog from "@/components/invoices/InvoiceDetailDialog.vue";
@@ -1227,6 +1227,39 @@ const { showSuccess, showError, showWarning } = useToast();
 const { features: whatsappFeatures } = useWhatsApp();
 const showWhatsAppInvoice = ref(false);
 const whatsappInvoice = ref("");
+const lastSubmittedInvoice = ref("");
+let whatsappSending = false;
+
+// F7: send the last invoice of this session on WhatsApp. With a known customer number it goes
+// straight away; otherwise the dialog asks for the number.
+async function sendLastInvoiceOnWhatsApp() {
+	if (!whatsappFeatures.value.send_invoice) {
+		showWarning(__("WhatsApp is off. Turn it on in WhatsApp Gateway Settings."));
+		return;
+	}
+	const invoice = lastSubmittedInvoice.value || uiStore.lastInvoiceName;
+	if (!invoice) {
+		showWarning(__("No invoice yet in this session."));
+		return;
+	}
+	if (whatsappSending) return;
+	whatsappSending = true;
+	try {
+		const d = await call("prime_store.whatsapp.pos_invoice_defaults", { invoice });
+		if (!d?.phone || d.opted_out) {
+			whatsappInvoice.value = invoice;
+			showWhatsAppInvoice.value = true;
+			return;
+		}
+		showSuccess(__("Sending invoice {0} on WhatsApp...", [invoice]));
+		await call("prime_store.whatsapp.pos_send_invoice", { invoice, phone: d.phone, message: d.message });
+		showSuccess(__("Invoice {0} sent on WhatsApp", [invoice]));
+	} catch (e) {
+		showError(errorText(e, __("WhatsApp message failed.")));
+	} finally {
+		whatsappSending = false;
+	}
+}
 
 // Initialize logger
 const log = logger.create("POSSale");
@@ -1408,6 +1441,7 @@ onMounted(async () => {
 			F4: () => itemsSelectorRef.value?.focusSearchInput(),
 			F8: () => invoiceCartRef.value?.focusCustomerSearch(),
 			F9: () => handleProceedToPayment(),
+			F7: () => sendLastInvoiceOnWhatsApp(),
 		}
 	);
 
@@ -2416,6 +2450,7 @@ async function processPayment(paymentData) {
 				}
 
 				const invoiceName = result.name || result.message?.name || __("Unknown");
+				lastSubmittedInvoice.value = result.name || result.message?.name || "";
 				const invoiceTotal = result.grand_total || result.total || 0;
 				const paidAmount = paymentData.paid_amount || invoiceTotal;
 

@@ -744,6 +744,16 @@
 												"
 											/>
 											<CheckboxField
+												v-if="whatsappFeatures.send_invoice"
+												v-model="settings.whatsapp_auto_send_invoice"
+												:label="__('Send Invoice on WhatsApp Automatically')"
+												:description="
+													__(
+														'After each sale the customer gets the invoice PDF on WhatsApp. When off, press F7 to send the last invoice.'
+													)
+												"
+											/>
+											<CheckboxField
 												v-model="settings.silent_print"
 												:label="__('Silent Print')"
 												:description="
@@ -1178,6 +1188,7 @@ import CheckboxField from "@/components/settings/CheckboxField.vue";
 import NumberField from "@/components/settings/NumberField.vue";
 import SelectField from "@/components/settings/SelectField.vue";
 import { useToast } from "@/composables/useToast";
+import { useWhatsApp } from "@/composables/useWhatsApp";
 import { Button, call, createResource } from "frappe-ui";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { getSectionHeaderClasses, getSubsectionClasses, icons } from "./settingsConfig";
@@ -1224,6 +1235,7 @@ const settings = ref({
 	allow_partial_payment: 0,
 	silent_print: 0,
 	print_multiple_sales_persons: 0,
+	whatsapp_auto_send_invoice: 0,
 	allow_negative_stock: 0,
 	hide_unavailable_items: 0,
 	tax_inclusive: 0,
@@ -1400,6 +1412,9 @@ async function loadSettings() {
 		settingsResource.reload();
 	}
 }
+
+// WhatsApp (Zon / prime_store): the auto-send switch shows only when the server supports it
+const { features: whatsappFeatures } = useWhatsApp();
 
 async function saveSettings() {
 	if (!props.posProfile) {
