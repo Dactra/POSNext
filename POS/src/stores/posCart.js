@@ -211,7 +211,12 @@ export const usePOSCartStore = defineStore("posCart", () => {
 	function offerCartSignature() {
 		const paid = withCarvedQtyRestored(invoiceItems.value)
 			.filter((i) => !i.is_free_item)
-			.map((i) => `${i.item_code}:${i.quantity}:${i.uom || ""}:${i.price_list_rate || i.rate || 0}`)
+			.map(
+				(i) =>
+					`${i.item_code}:${i.quantity}:${i.uom || ""}:${
+						i.price_list_rate || i.rate || 0
+					}`
+			)
 			.join("|");
 		return `${paid}::${customer.value?.name || customer.value || "none"}`;
 	}
@@ -278,7 +283,8 @@ export const usePOSCartStore = defineStore("posCart", () => {
 			// different product must not inflate requested qty (Iphone 17 x6 +
 			// Aqua Water free x1 is 6 phones, not 7).
 			const totalQty =
-				getCartStockQtyForItem(invoiceItems.value, item.item_code) + rowStockQty(item, qty);
+				getCartStockQtyForItem(invoiceItems.value, item.item_code) +
+				rowStockQty(item, qty);
 			const warehouse = item.warehouse || currentProfile.warehouse;
 
 			const check = checkStockAvailability(item, totalQty, warehouse);
@@ -302,7 +308,7 @@ export const usePOSCartStore = defineStore("posCart", () => {
 		const item = uom
 			? invoiceItems.value.find(
 					(i) => i.item_code === itemCode && i.uom === uom && !i.is_free_item
-				)
+			  )
 			: invoiceItems.value.find((i) => i.item_code === itemCode && !i.is_free_item);
 
 		if (!item) return;
@@ -317,7 +323,8 @@ export const usePOSCartStore = defineStore("posCart", () => {
 				i.uom === item.uom
 		);
 		const lineQty =
-			item.quantity + carved.reduce((sum, i) => sum + (Number.parseFloat(i.quantity) || 0), 0);
+			item.quantity +
+			carved.reduce((sum, i) => sum + (Number.parseFloat(i.quantity) || 0), 0);
 
 		// Only validate when quantity is increasing
 		if (
@@ -326,7 +333,8 @@ export const usePOSCartStore = defineStore("posCart", () => {
 			shouldValidateItemStock(item)
 		) {
 			const otherLinesQty =
-				getCartStockQtyForItem(invoiceItems.value, item.item_code) - rowStockQty(item, lineQty);
+				getCartStockQtyForItem(invoiceItems.value, item.item_code) -
+				rowStockQty(item, lineQty);
 			const totalQty = otherLinesQty + rowStockQty(item, newQty);
 			const check = checkStockAvailability(item, totalQty);
 			if (!check.available) {
@@ -567,14 +575,22 @@ export const usePOSCartStore = defineStore("posCart", () => {
 			if (appliedCoupon.value && !isLineLevelCoupon(appliedCoupon.value)) {
 				removeDiscount();
 			}
-			const amount = applyCouponLineUpdates(discount.code, discount.line_updates, discount.coupon);
+			const amount = applyCouponLineUpdates(
+				discount.code,
+				discount.line_updates,
+				discount.coupon
+			);
 			couponCode.value = discount.code;
 			appliedCoupon.value = { ...discount, amount };
 			showSuccess(__("{0} applied successfully", [discount.name]));
 			return;
 		}
 		if (offerHeaderDiscount.value > 0) {
-			showWarning(__("{0} can't be combined with the order discount already applied", [discount.name]));
+			showWarning(
+				__("{0} can't be combined with the order discount already applied", [
+					discount.name,
+				])
+			);
 			return false;
 		}
 		clearCouponLines();
@@ -743,19 +759,23 @@ export const usePOSCartStore = defineStore("posCart", () => {
 			// Cart changed while the request was in flight; the revalidation watcher catches up.
 			if (!item || item.item_code !== update.item_code) continue;
 			const percentage = Number.parseFloat(update.discount_percentage) || 0;
-			const fixedAmount = percentage > 0 ? 0 : Number.parseFloat(update.discount_amount) || 0;
+			const fixedAmount =
+				percentage > 0 ? 0 : Number.parseFloat(update.discount_amount) || 0;
 			// A stacked line's discount includes what it already had, so the coupon % is no cap for it.
 			const stacked = Boolean(update.stacked);
 			stashPreCouponDiscount(item);
 			item.discount_percentage = percentage;
 			item.discount_amount = fixedAmount;
 			item.coupon_fixed_discount = percentage > 0 ? null : fixedAmount;
-			item.coupon_percentage_cap = percentage > 0 || stacked ? null : couponPercentage || null;
+			item.coupon_percentage_cap =
+				percentage > 0 || stacked ? null : couponPercentage || null;
 			item.discount_source = COUPON_DISCOUNT_SOURCE;
 			item.coupon_code = code;
 			recalculateItem(item);
 			// The server names the coupon's own share coupon_only_discount (older builds: coupon_discount_amount)
-			const couponPart = Number.parseFloat(update.coupon_only_discount ?? update.coupon_discount_amount);
+			const couponPart = Number.parseFloat(
+				update.coupon_only_discount ?? update.coupon_discount_amount
+			);
 			total += Number.isFinite(couponPart) ? couponPart : item.discount_amount;
 		}
 		rebuildIncrementalCache();
@@ -784,7 +804,9 @@ export const usePOSCartStore = defineStore("posCart", () => {
 	 */
 	function restoreLineCoupon(coupon) {
 		const code = coupon?.code;
-		const hasLines = Boolean(code) && invoiceItems.value.some((item) => isCouponLine(item) && item.coupon_code === code);
+		const hasLines =
+			Boolean(code) &&
+			invoiceItems.value.some((item) => isCouponLine(item) && item.coupon_code === code);
 		if (isLineLevelCoupon(coupon) && hasLines) {
 			for (const item of invoiceItems.value) {
 				if (isCouponLine(item) && item.coupon_code !== code) {
@@ -849,7 +871,11 @@ export const usePOSCartStore = defineStore("posCart", () => {
 			}
 
 			const amount = applyCouponLineUpdates(coupon.code, result.line_updates, coupon.coupon);
-			appliedCoupon.value = { ...appliedCoupon.value, amount, line_updates: result.line_updates };
+			appliedCoupon.value = {
+				...appliedCoupon.value,
+				amount,
+				line_updates: result.line_updates,
+			};
 		} catch (error) {
 			console.error("Error re-validating coupon:", error);
 			showWarning(
@@ -873,7 +899,9 @@ export const usePOSCartStore = defineStore("posCart", () => {
 			selling_price_list: currentProfile?.selling_price_list,
 			currency: currentProfile?.currency,
 			// A whole-cart coupon's amount is not sent, so the server can't echo it back as an order discount
-			discount_amount: isWholeCartCoupon(appliedCoupon.value) ? 0 : additionalDiscount.value || 0,
+			discount_amount: isWholeCartCoupon(appliedCoupon.value)
+				? 0
+				: additionalDiscount.value || 0,
 			coupon_code: appliedCoupon.value?.name || "",
 			// Offers see coupon lines without the coupon; otherwise its discount reads as a manual one.
 			items: rawItems.map((item) => {
@@ -1009,9 +1037,14 @@ export const usePOSCartStore = defineStore("posCart", () => {
 				return;
 			}
 
-			const { discounted } = mergeServerLine(item, serverItems[index] || {}, fnfLines.get(index), {
-				fnfSuppressed,
-			});
+			const { discounted } = mergeServerLine(
+				item,
+				serverItems[index] || {},
+				fnfLines.get(index),
+				{
+					fnfSuppressed,
+				}
+			);
 			if (discounted) hasDiscounts = true;
 			recalculateItem(item);
 		});
@@ -1081,7 +1114,10 @@ export const usePOSCartStore = defineStore("posCart", () => {
 			},
 			// PN-130: F&F decision + best-discount explanation. null when the
 			// server sent no F&F block (ineligible customer / program off).
-			friendsAndFamily: normalizeFnfResult(payload.friends_and_family, payload.best_discount),
+			friendsAndFamily: normalizeFnfResult(
+				payload.friends_and_family,
+				payload.best_discount
+			),
 		};
 	}
 
@@ -1113,7 +1149,11 @@ export const usePOSCartStore = defineStore("posCart", () => {
 			removeDiscount();
 			appliedCoupon.value = null;
 			fnfCouponOverride.value = null;
-			showWarning(__("Coupon {0} removed: it can't be combined with the order discount", [coupon.code]));
+			showWarning(
+				__("Coupon {0} removed: it can't be combined with the order discount", [
+					coupon.code,
+				])
+			);
 		}
 		additionalDiscount.value = offerHeaderDiscount.value;
 		rebuildIncrementalCache();
@@ -1247,6 +1287,7 @@ export const usePOSCartStore = defineStore("posCart", () => {
 					max_amt: offer.max_amt,
 				});
 				appliedOffers.value = updatedEntries;
+				removedOfferSignatures.delete(offerCode);
 
 				offerProcessingState.value.lastProcessedAt = Date.now();
 
@@ -1270,6 +1311,65 @@ export const usePOSCartStore = defineStore("posCart", () => {
 		return result;
 	}
 
+	function isPromotionDiscountSource(item) {
+		return (
+			Boolean(item?.discount_source) &&
+			item.discount_source !== "manual_discount" &&
+			item.discount_source !== COUPON_DISCOUNT_SOURCE &&
+			!isFnfLine(item)
+		);
+	}
+
+	function hasOrphanedOfferState() {
+		if (offerHeaderDiscount.value > 0) return true;
+		return invoiceItems.value.some(
+			(item) =>
+				item.is_free_item ||
+				hasPricingRules(item.pricing_rules) ||
+				isPromotionDiscountSource(item) ||
+				item.is_accumulative_discount ||
+				Number(item.free_qty) > 0 ||
+				Number(item.gwp_free_qty) > 0
+		);
+	}
+
+	/**
+	 * No offer is applied any more: drop every line's promotion discount and its rules.
+	 * A rule or promotion metadata left on a line would still block F&F in the F&F-only check.
+	 */
+	function dropOfferDiscountsFromLines() {
+		invoiceItems.value.forEach((item) => {
+			if (dropPromotionUnderCoupon(item)) return;
+			const hasRules = hasPricingRules(item.pricing_rules);
+			const hasPromoSource = isPromotionDiscountSource(item);
+			const hasAccumulative = Boolean(item.is_accumulative_discount);
+
+			if (hasRules || hasPromoSource || hasAccumulative) {
+				if (item.discount_source === "manual_discount" || isFnfLine(item)) {
+					// Preserve manual / active F&F discounts; only clear stale promo tags.
+					item.pricing_rules = [];
+					item.is_accumulative_discount = 0;
+					item.free_qty = 0;
+					item.gwp_free_qty = 0;
+					return;
+				}
+				item.discount_percentage = 0;
+				item.discount_amount = 0;
+				item.pricing_rules = [];
+				item.is_already_discounted = 0;
+				item.is_accumulative_discount = 0;
+				item.discount_source = "";
+				item.free_qty = 0;
+				item.gwp_free_qty = 0;
+				recalculateItem(item);
+			} else if (Number(item.free_qty) > 0 || Number(item.gwp_free_qty) > 0) {
+				item.free_qty = 0;
+				item.gwp_free_qty = 0;
+			}
+		});
+		rebuildIncrementalCache();
+	}
+
 	async function removeOffer(offer, currentProfile = null, offersDialogRef = null) {
 		const offerCode = typeof offer === "string" ? offer : offer?.name || offer?.code;
 
@@ -1280,9 +1380,18 @@ export const usePOSCartStore = defineStore("posCart", () => {
 			// Remove all offers - immediate operation, no queue needed
 			offerQueue.cancel();
 
+			const removedCodes = appliedOffers.value.map((entry) => ({ code: entry.code }));
 			appliedOffers.value = [];
 			processFreeItems([]); // Remove all free items
+			dropOfferDiscountsFromLines();
 			applyHeaderDiscountFromServer(null);
+			if (removedCodes.length > 0) {
+				rememberRemovedOffers(removedCodes);
+			}
+			offerProcessingState.value.lastCartHash = null;
+			if (invoiceItems.value.length > 0) {
+				debouncedProcessOffers();
+			}
 			await nextTick();
 			showSuccess(__("Offer has been removed from cart"));
 			offersDialogRef?.resetApplyingState();
@@ -1298,7 +1407,13 @@ export const usePOSCartStore = defineStore("posCart", () => {
 
 			appliedOffers.value = [];
 			processFreeItems([]); // Remove all free items
+			dropOfferDiscountsFromLines();
 			applyHeaderDiscountFromServer(null);
+			rememberRemovedOffers([{ code: offerCode }]);
+			offerProcessingState.value.lastCartHash = null;
+			if (invoiceItems.value.length > 0) {
+				debouncedProcessOffers();
+			}
 			await nextTick();
 			showSuccess(__("Offer has been removed from cart"));
 			offersDialogRef?.resetApplyingState();
@@ -1363,119 +1478,136 @@ export const usePOSCartStore = defineStore("posCart", () => {
 
 	/**
 	 * Validates applied offers and removes invalid ones when cart changes.
-	 * This function is called from processOffersInternal - it does NOT manage
+	 * Queues through offerQueue when invoked directly so it cannot race with
+	 * auto offer processing.
 	 * @param {Object} currentProfile - Current POS profile
 	 * @param {AbortSignal} signal - Optional abort signal for cancellation
 	 * @returns {boolean} True if any offers were removed
 	 */
 	async function reapplyOffer(currentProfile, signal = null) {
-		// Clear offers if cart is empty
-		if (invoiceItems.value.length === 0 && appliedOffers.value.length) {
-			appliedOffers.value = [];
-			processFreeItems([]); // Remove all free items when cart is empty
-			return true;
-		}
-
-		// Only validate if there are applied offers
-		if (appliedOffers.value.length === 0 || invoiceItems.value.length === 0) {
-			return false;
-		}
-
-		// Check if operation was cancelled
-		if (signal?.aborted) return false;
-
-		try {
-			// Build current cart snapshot for validation
-			const cartSnapshot = buildCartSnapshot();
-
-			// Check each applied offer against current cart state
-			const invalidOffers = [];
-			for (const appliedOffer of appliedOffers.value) {
-				const offer = appliedOffer.offer;
-				if (!offer) continue;
-
-				// Use offersStore to check eligibility
-				offersStore.updateCartSnapshot(cartSnapshot);
-				const { eligible, reason } = offersStore.checkOfferEligibility(offer);
-
-				if (!eligible) {
-					invalidOffers.push({
-						...appliedOffer,
-						reason,
-					});
-				}
-			}
-
-			// Check for cancellation
-			if (signal?.aborted) return false;
-
-			// If any offers are invalid, remove them and reapply remaining
-			if (invalidOffers.length > 0) {
-				const validOfferCodes = appliedOffers.value
-					.filter((o) => !invalidOffers.find((inv) => inv.code === o.code))
-					.map((o) => o.code);
-
-				if (validOfferCodes.length === 0) {
-					// All offers invalid - clear everything
-					appliedOffers.value = [];
-					processFreeItems([]);
-
-					// Reset all item rates to original (remove discounts)
-					invoiceItems.value.forEach((item) => {
-						if (dropPromotionUnderCoupon(item)) return;
-						if (item.pricing_rules && item.pricing_rules.length > 0) {
-							item.discount_percentage = 0;
-							item.discount_amount = 0;
-							item.pricing_rules = [];
-							item.is_already_discounted = 0;
-							item.is_accumulative_discount = 0;
-							recalculateItem(item);
-						}
-					});
-					rebuildIncrementalCache();
-				} else {
-					// Reapply only valid offers
-					const invoiceData = buildOfferEvaluationPayload(currentProfile);
-					const response = await applyOffersResource.submit({
-						invoice_data: invoiceData,
-						selected_offers: validOfferCodes,
-					});
-
-					if (signal?.aborted) return false;
-
-					const {
-						items: responseItems,
-						freeItems,
-						appliedRules,
-						headerDiscount,
-						friendsAndFamily,
-					} = parseOfferResponse(response);
-
-					applyDiscountsFromServer(responseItems, friendsAndFamily);
-					processFreeItems(freeItems);
-					applyHeaderDiscountFromServer(headerDiscount);
-					filterActiveOffers(appliedRules);
-
-					// Update appliedOffers to only include valid ones
-					appliedOffers.value = appliedOffers.value.filter((entry) =>
-						appliedRules.includes(entry.code)
-					);
-				}
-
-				// Wait for Vue to update before showing toast
-				await nextTick();
-
-				// The line's saving row disappears; the offers popup lists what the cart lacks
-				rememberRemovedOffers(invalidOffers);
+		const run = async (activeSignal) => {
+			// Clear offers if cart is empty
+			if (invoiceItems.value.length === 0 && appliedOffers.value.length) {
+				appliedOffers.value = [];
+				processFreeItems([]); // Remove all free items when cart is empty
+				applyHeaderDiscountFromServer(null);
 				return true;
 			}
-			return false;
-		} catch (error) {
-			if (signal?.aborted) return false;
-			console.error("Error validating offers:", error);
-			offerProcessingState.value.error = error.message;
-			return false;
+
+			// Only validate if there are applied offers
+			if (appliedOffers.value.length === 0 || invoiceItems.value.length === 0) {
+				return false;
+			}
+
+			// Check if operation was cancelled
+			if (activeSignal?.aborted) return false;
+
+			try {
+				// Build current cart snapshot for validation
+				const cartSnapshot = buildCartSnapshot();
+
+				// Check each applied offer against current cart state
+				const invalidOffers = [];
+				for (const appliedOffer of appliedOffers.value) {
+					const offer = appliedOffer.offer;
+					if (!offer) continue;
+
+					// Use offersStore to check eligibility
+					offersStore.updateCartSnapshot(cartSnapshot);
+					const { eligible, reason } = offersStore.checkOfferEligibility(offer);
+
+					if (!eligible) {
+						invalidOffers.push({
+							...appliedOffer,
+							reason,
+						});
+					}
+				}
+
+				// Check for cancellation
+				if (activeSignal?.aborted) return false;
+
+				// If any offers are invalid, remove them and reapply remaining
+				if (invalidOffers.length > 0) {
+					const validOfferCodes = appliedOffers.value
+						.filter((o) => !invalidOffers.find((inv) => inv.code === o.code))
+						.map((o) => o.code);
+
+					if (validOfferCodes.length === 0) {
+						// All offers invalid - clear everything and re-evaluate F&F
+						appliedOffers.value = [];
+						processFreeItems([]);
+						dropOfferDiscountsFromLines();
+						applyHeaderDiscountFromServer(null);
+						await evaluateFriendsAndFamilyOnly(currentProfile, activeSignal);
+						if (activeSignal?.aborted) return false;
+						offerProcessingState.value.lastCartHash = generateCartHash();
+						offerProcessingState.value.lastProcessedAt = Date.now();
+					} else {
+						// Reapply only valid offers
+						const invoiceData = buildOfferEvaluationPayload(currentProfile);
+						const sentHash = generateCartHash();
+						const response = await applyOffersResource.submit({
+							invoice_data: invoiceData,
+							selected_offers: validOfferCodes,
+						});
+
+						if (activeSignal?.aborted || generateCartHash() !== sentHash) return false;
+
+						const {
+							items: responseItems,
+							freeItems,
+							appliedRules,
+							headerDiscount,
+							friendsAndFamily,
+						} = parseOfferResponse(response);
+
+						applyDiscountsFromServer(responseItems, friendsAndFamily);
+						processFreeItems(freeItems);
+						applyHeaderDiscountFromServer(headerDiscount);
+						filterActiveOffers(appliedRules);
+
+						// Update appliedOffers to only include valid ones
+						appliedOffers.value = appliedOffers.value.filter((entry) =>
+							appliedRules.includes(entry.code)
+						);
+						offerProcessingState.value.lastCartHash = generateCartHash();
+						offerProcessingState.value.lastProcessedAt = Date.now();
+					}
+
+					// Wait for Vue to update before showing toast
+					await nextTick();
+
+					// The line's saving row disappears; the offers popup lists what the cart lacks
+					rememberRemovedOffers(invalidOffers);
+					return true;
+				}
+				return false;
+			} catch (error) {
+				if (activeSignal?.aborted) return false;
+				console.error("Error validating offers:", error);
+				offerProcessingState.value.error = error.message;
+				return false;
+			}
+		};
+
+		if (signal) {
+			return await run(signal);
 		}
+
+		debouncedProcessOffers.cancel();
+		let removed = false;
+		await offerQueue.enqueue(async (queuedSignal) => {
+			if (queuedSignal?.aborted) return;
+			try {
+				offerProcessingState.value.isProcessing = true;
+				offerProcessingState.value.error = null;
+				removed = await run(queuedSignal);
+			} finally {
+				offerProcessingState.value.isProcessing = false;
+			}
+		});
+		return removed;
 	}
 
 	/**
@@ -1548,7 +1680,7 @@ export const usePOSCartStore = defineStore("posCart", () => {
 						? invoiceItems.value
 						: invoiceItems.value.filter((item) =>
 								eligibleGroups.includes(item.item_group)
-							);
+						  );
 				} else if (offer.apply_on === "Brand") {
 					const eligibleBrands = offer.eligible_brands || [];
 					eligibleItems = invoiceItems.value.filter((item) =>
@@ -1627,7 +1759,11 @@ export const usePOSCartStore = defineStore("posCart", () => {
 			const stacks =
 				offer.promotion_type === "Auto Discount" && allowsAutoDiscountStacking(item);
 
-			if (offer.promotion_type === "Auto Discount" && item.is_already_discounted && !stacks) {
+			if (
+				offer.promotion_type === "Auto Discount" &&
+				item.is_already_discounted &&
+				!stacks
+			) {
 				continue;
 			}
 
@@ -1655,7 +1791,8 @@ export const usePOSCartStore = defineStore("posCart", () => {
 							? item.rate
 							: item.price_list_rate || item.rate;
 					const baseAmount =
-						(Number.parseFloat(item.quantity) || 0) * (Number.parseFloat(effectiveRate) || 0);
+						(Number.parseFloat(item.quantity) || 0) *
+						(Number.parseFloat(effectiveRate) || 0);
 					const existing = Number.parseFloat(item.discount_amount) || 0;
 					item.discount_amount = Math.min(existing + discountAmount, baseAmount);
 					item.pricing_rules = [...(item.pricing_rules || []), offer.name];
@@ -1860,7 +1997,9 @@ export const usePOSCartStore = defineStore("posCart", () => {
 	 * Paid lines only — free gifts must not inflate min_qty/max_qty/min_amt checks.
 	 */
 	function buildCartSnapshot() {
-		const items = withCarvedQtyRestored(invoiceItems.value).filter((item) => !item.is_free_item);
+		const items = withCarvedQtyRestored(invoiceItems.value).filter(
+			(item) => !item.is_free_item
+		);
 		const totalQty = items.reduce((sum, item) => sum + (item.quantity || 0), 0);
 		const itemCodes = items.map((item) => item.item_code);
 		const itemGroups = items.map((item) => item.item_group).filter(Boolean);
@@ -1932,10 +2071,7 @@ export const usePOSCartStore = defineStore("posCart", () => {
 			if (item.item_code !== itemCode) return false;
 			if (uom && item.uom !== uom) return false;
 			// When same SKU has paid + free rows, match the intended line.
-			if (
-				isFreeItem !== undefined &&
-				Boolean(item.is_free_item) !== Boolean(isFreeItem)
-			) {
+			if (isFreeItem !== undefined && Boolean(item.is_free_item) !== Boolean(isFreeItem)) {
 				return false;
 			}
 			return true;
@@ -2190,9 +2326,7 @@ export const usePOSCartStore = defineStore("posCart", () => {
 				cachedItemGroups = [
 					...new Set(paidItems.map((item) => item.item_group).filter(Boolean)),
 				];
-				cachedBrands = [
-					...new Set(paidItems.map((item) => item.brand).filter(Boolean)),
-				];
+				cachedBrands = [...new Set(paidItems.map((item) => item.brand).filter(Boolean))];
 
 				// Build quantity maps for accurate offer validation
 				cachedItemQuantities = {};
@@ -2372,39 +2506,21 @@ export const usePOSCartStore = defineStore("posCart", () => {
 			const newOfferCodes = newOffers.map((o) => o.name);
 			const combinedCodes = [...new Set([...validExistingCodes, ...newOfferCodes])];
 
-			// All applied offers became invalid and no new offers to apply.
-			if (combinedCodes.length === 0 && invalidOffers.length > 0) {
+			// All applied offers became invalid (or orphaned offer tags/rows remain) and no new offers apply.
+			if (
+				combinedCodes.length === 0 &&
+				(invalidOffers.length > 0 || hasOrphanedOfferState())
+			) {
 				appliedOffers.value = [];
 				processFreeItems([]);
-				invoiceItems.value.forEach((item) => {
-					if (dropPromotionUnderCoupon(item)) return;
-					// Drop the rule itself, not only its discount. A Buy X Get Y
-					// line keeps pricing_rules after qty falls under min_qty; the
-					// F&F pass below would then see a BXGY line and refuse to
-					// reapply Friends & Family.
-					if (hasPricingRules(item.pricing_rules)) {
-						item.discount_percentage = 0;
-						item.discount_amount = 0;
-						item.pricing_rules = [];
-						item.is_already_discounted = 0;
-						item.is_accumulative_discount = 0;
-						if (
-							item.discount_source &&
-							item.discount_source !== "manual_discount" &&
-							item.discount_source !== COUPON_DISCOUNT_SOURCE &&
-							!isFnfLine(item)
-						) {
-							item.discount_source = "";
-						}
-						recalculateItem(item);
-					}
-				});
+				dropOfferDiscountsFromLines();
 				// Also clear any transaction-level header discount the server
 				// previously surfaced — if no offers remain, no header discount applies.
 				applyHeaderDiscountFromServer(null);
-				rebuildIncrementalCache();
 
-				rememberRemovedOffers(invalidOffers);
+				if (invalidOffers.length > 0) {
+					rememberRemovedOffers(invalidOffers);
+				}
 			} else if (combinedCodes.length > 0) {
 				const invoiceData = buildOfferEvaluationPayload(currentProfile);
 				const response = await applyOffersResource.submit({
@@ -2634,9 +2750,9 @@ export const usePOSCartStore = defineStore("posCart", () => {
 						.filter((item) => !item.is_free_item)
 						.map(
 							(item) =>
-								`${item.item_code}:${item.quantity}:${item.uom || ""}:${item.price_list_rate || 0}:${
-									item.is_rate_manually_edited ? item.rate : ""
-								}`
+								`${item.item_code}:${item.quantity}:${item.uom || ""}:${
+									item.price_list_rate || 0
+								}:${item.is_rate_manually_edited ? item.rate : ""}`
 						)
 						.join(",")}::${customer.value?.name || customer.value || ""}`
 				: null,
@@ -2651,7 +2767,8 @@ export const usePOSCartStore = defineStore("posCart", () => {
 	watch(
 		() => invoiceItems.value.some((item) => !item.is_free_item),
 		(hasPaidItems) => {
-			if (hasPaidItems || !appliedCoupon.value || isLineLevelCoupon(appliedCoupon.value)) return;
+			if (hasPaidItems || !appliedCoupon.value || isLineLevelCoupon(appliedCoupon.value))
+				return;
 			removeDiscount();
 			appliedCoupon.value = null;
 		}
@@ -2668,7 +2785,7 @@ export const usePOSCartStore = defineStore("posCart", () => {
 						coupon_code: coupon.code,
 						customer: name,
 						company: usePOSShiftStore().currentProfile?.company,
-					}).catch(() => ({ valid: true }))
+				  }).catch(() => ({ valid: true }))
 				: { valid: false, message: __("No customer selected") };
 			if (result?.valid || appliedCoupon.value !== coupon) return;
 			removeDiscount();
