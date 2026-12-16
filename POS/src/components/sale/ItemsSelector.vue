@@ -726,6 +726,20 @@
 								</svg>
 								{{ __("Other warehouses") }}
 							</button>
+							<!-- Out of stock: take the customer's WhatsApp number (Zon / prime_store) -->
+							<button
+								v-if="isOutOfStock(item) && whatsapp.stock_alerts"
+								type="button"
+								class="pos-btn pos-btn-outline w-full mt-1 text-[#128c4a]"
+								@touchstart.stop
+								@touchend.stop
+								@click.stop="openNotify(item)"
+								@keydown.enter.stop
+								@keydown.space.stop
+							>
+								<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.2-.2-.5-.3Z"/></svg>
+								{{ __("Notify customer") }}
+							</button>
 						</div>
 					</div>
 				</div>
@@ -944,6 +958,20 @@
 										{{ Math.floor(item.actual_qty ?? item.stock_qty ?? 0) }}
 									</span>
 									<button
+										v-if="isOutOfStock(item) && whatsapp.stock_alerts"
+										type="button"
+										class="flex items-center justify-center min-h-target min-w-target rounded-md text-[#128c4a] hover:bg-green-50 pos-focus"
+										:title="__('Notify customer')"
+										:aria-label="__('Notify customer')"
+										@touchstart.stop
+										@touchend.stop
+										@click.stop="openNotify(item)"
+										@keydown.enter.stop
+										@keydown.space.stop
+									>
+										<svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.2-.2-.5-.3Z"/></svg>
+									</button>
+									<button
 										type="button"
 										class="flex items-center justify-center min-h-target min-w-target rounded-md text-gray-500 hover:text-pos-action hover:bg-pos-action-soft pos-focus"
 										:title="__('Check availability in other warehouses')"
@@ -1036,6 +1064,14 @@
 	</div>
 
 	<!-- Warehouse Availability Dialog -->
+	<WhatsAppDialog
+		v-model="showNotifyDialog"
+		mode="stock"
+		:item-code="notifyItem?.item_code"
+		:item-name="notifyItem?.item_name"
+		:warehouse="shiftStore.profileWarehouse"
+		:customer="cartStore.customer"
+	/>
 	<WarehouseAvailabilityDialog
 		v-if="warehouseDialogItem"
 		v-model="showWarehouseDialog"
@@ -1050,6 +1086,10 @@
 import LazyImage from "@/components/common/LazyImage.vue";
 import ItemsPagination from "@/components/sale/ItemsPagination.vue";
 import WarehouseAvailabilityDialog from "@/components/sale/WarehouseAvailabilityDialog.vue";
+import WhatsAppDialog from "@/components/sale/WhatsAppDialog.vue";
+import { useWhatsApp } from "@/composables/useWhatsApp";
+import { usePOSCartStore } from "@/stores/posCart";
+import { usePOSShiftStore } from "@/stores/posShift";
 import { useItemSearchStore } from "@/stores/itemSearch";
 import { usePOSSettingsStore } from "@/stores/posSettings";
 import { useStock } from "@/composables/useStock";
@@ -1160,6 +1200,18 @@ const skipPageReset = ref(false); // Skip page reset when navigating via paginat
 
 // Warehouse availability dialog state
 const showWarehouseDialog = ref(false);
+
+// WhatsApp "Notify customer" for out-of-stock items
+const { features: whatsappFeatures } = useWhatsApp();
+const whatsapp = computed(() => whatsappFeatures.value);
+const cartStore = usePOSCartStore();
+const shiftStore = usePOSShiftStore();
+const showNotifyDialog = ref(false);
+const notifyItem = ref(null);
+function openNotify(item) {
+	notifyItem.value = item;
+	showNotifyDialog.value = true;
+}
 const warehouseDialogItem = ref(null);
 
 // Infinite scroll refs

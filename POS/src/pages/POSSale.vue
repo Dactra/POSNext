@@ -952,6 +952,9 @@
 				</template>
 			</Dialog>
 
+			<!-- Send the paid invoice on WhatsApp (Zon / prime_store) -->
+			<WhatsAppDialog v-model="showWhatsAppInvoice" mode="invoice" :invoice="whatsappInvoice" />
+
 			<!-- Success Dialog -->
 			<Dialog
 				v-model="uiStore.showSuccessDialog"
@@ -990,6 +993,19 @@
 					<div class="flex gap-2">
 						<Button variant="subtle" @click="uiStore.showSuccessDialog = false">
 							{{ __("Close") }}
+						</Button>
+						<Button
+							v-if="whatsappFeatures.send_invoice"
+							variant="subtle"
+							@click="
+								() => {
+									whatsappInvoice = uiStore.lastInvoiceName;
+									uiStore.showSuccessDialog = false;
+									showWhatsAppInvoice = true;
+								}
+							"
+						>
+							{{ __("WhatsApp") }}
 						</Button>
 						<Button
 							variant="solid"
@@ -1121,6 +1137,8 @@ import PromotionManagement from "@/components/sale/PromotionManagement.vue";
 import ReturnInvoiceDialog from "@/components/sale/ReturnInvoiceDialog.vue";
 import ExpenseDialog from "@/components/sale/ExpenseDialog.vue";
 import WarehouseAvailabilityDialog from "@/components/sale/WarehouseAvailabilityDialog.vue";
+import WhatsAppDialog from "@/components/sale/WhatsAppDialog.vue";
+import { useWhatsApp } from "@/composables/useWhatsApp";
 import POSSettings from "@/components/settings/POSSettings.vue";
 import InvoiceManagement from "@/components/invoices/InvoiceManagement.vue";
 import InvoiceDetailDialog from "@/components/invoices/InvoiceDetailDialog.vue";
@@ -1204,6 +1222,11 @@ const {
 
 // Initialize toast
 const { showSuccess, showError, showWarning } = useToast();
+
+// WhatsApp invoice after payment
+const { features: whatsappFeatures } = useWhatsApp();
+const showWhatsAppInvoice = ref(false);
+const whatsappInvoice = ref("");
 
 // Initialize logger
 const log = logger.create("POSSale");
